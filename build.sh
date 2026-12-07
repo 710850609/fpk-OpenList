@@ -1,4 +1,4 @@
-build_version=12
+build_version=11
 fnpack_url="https://static2.fnnas.com/fnpack/fnpack-1.3.4-linux-amd64"
 
 declare -A PARAMS
