@@ -38,7 +38,7 @@
         "type": "text",
         "field": "openlist_version",
         "label": "OpenList版本",
-        "initValue": "4.1.9",
+        "initValue": "4.2.10",
         "rules": [
           {
             "required": true,
