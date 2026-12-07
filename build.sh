@@ -1,4 +1,5 @@
-build_version=10
+build_version=11
+fnpack_url="https://static2.fnnas.com/fnpack/fnpack-1.3.4-linux-amd64"
 
 declare -A PARAMS
 
@@ -6,7 +7,7 @@ declare -A PARAMS
 PARAMS[build_all]="false"
 PARAMS[build_pre]="false"
 PARAMS[arch]="amd64"
-PARAMS[download_proxy_url]="https://gh.llkk.cc"
+PARAMS[download_proxy_url]="https://ghfast.top"
 
 # 解析 key=value 格式的参数
 for arg in "$@"; do
@@ -83,11 +84,14 @@ if [ "${build_all}" == "true" ] || [ ! -f "${bin_file}" ]; then
     echo "开始下载OpenList: ${download_url}"
     wget -O openlist.tar.gz "${download_url}" || { echo "下载文件失败"; exit 1; }
     echo "下载完成，开始解压文件"
-    tar -xzf openlist.tar.gz || { echo "解压文件失败"; exit 1; }
+    rm -rf openlist-dist
+    mkdir -p openlist-dist
+    tar -xzf openlist.tar.gz -C openlist-dist || { echo "解压文件失败"; exit 1; }
     # echo "$(ls -lh)"
     mkdir -p OpenList/app/bin/
     echo "移动文件到 $bin_file 位置"
-    mv openlist "$bin_file" || { echo "移动文件失败"; exit 1; }
+    mv openlist-dist/openlist "$bin_file" || { echo "移动文件失败"; exit 1; }
+    rm -rf openlist-dist
     # echo "删除下载的压缩包"
     # rm -f openlist.tar.gz
 else
@@ -120,15 +124,35 @@ echo "更新配置向导中的OpenList版本号为: ${openlist_version}"
 
 echo "开始打包 OpenList.fpk"
 
+# 检查签名证书与密钥文件是否存在，缺失则中止
+if [ ! -f "./developer.key" ] || [ ! -f "./developer.crt" ]; then
+    echo "错误：缺少签名文件 ./developer.key 或 ./developer.crt"
+    exit 1
+fi
 
-if command -v fnpack >/dev/null 2>&1; then
-    echo "使用系统已安装的 fnpack $(fnpack | grep Version) 进行打包"
-    fnpack build --directory OpenList/ || { echo "打包失败"; exit 1; }
-else
-    echo "使用本地 fnpack 脚本进行打包"
-    ./fnpack.sh build --directory OpenList || { echo "打包失败"; exit 1; }
-fi 
+# 当前目录没有 fnpack 可执行文件时，下载并重命名为 fnpack
+if [ ! -x "./fnpack" ]; then
+    echo "未找到本地 fnpack，开始下载: ${fnpack_url}"
+    wget -O "fnpack" "${fnpack_url}"
+    if [ ! -f "./fnpack" ]; then
+        echo "下载 fnpack 失败"
+        exit 1
+    fi
+    chmod +x "./fnpack"
+fi
+
+# 导入签名证书
+./fnpack cert import -key ./developer.key -crt ./developer.crt
+
+# 打包生成 OpenList.fpk（appname 即产物文件名）
+./fnpack build --directory OpenList/ || { echo "打包失败"; exit 1; }
 
 fpk_name="OpenList-${fpk_version}-${arch}.fpk"
+rm -f "${fpk_name}"
+if [ ! -f "OpenList.fpk" ]; then
+    echo "错误：未生成 OpenList.fpk"
+    ls -la
+    exit 1
+fi
 mv OpenList.fpk "${fpk_name}"
 echo "打包完成: ${fpk_name}"
